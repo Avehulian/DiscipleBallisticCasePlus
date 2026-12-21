@@ -2,6 +2,7 @@ using SPTarkov.Common.Models.Logging;
 using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 
@@ -10,82 +11,74 @@ namespace DiscipleBallisticCasePlus;
 [Injectable (TypePriority = OnLoadOrder.PostLoad + 1)]
 public class DiscipleBallisiticCasePlus(TemplateTable templateTable, ISptLogger<DiscipleBallisiticCasePlus> logger) : IOnLoad
 {
-    private MongoId[] _mongoIds =
+    /// <summary>
+    /// Base classes whose armored members belong in the plate case. Items are matched by walking
+    /// their parent chain, so sub-categories (e.g. <c>FaceShields</c> and <c>HelmetArmor</c> under
+    /// <c>HelmetGear</c>, or <c>BallisticMask</c> under <c>FaceCover</c>) are picked up too.
+    /// </summary>
+    private static readonly HashSet<MongoId> ArmoredCategoryScan =
     [
-        ItemTpl.ARMOREDEQUIPMENT_OPSCORE_SLAAP_ARMOR_HELMET_PLATE_TAN,
-        ItemTpl.ARMOREDEQUIPMENT_TEAM_WENDY_EXFIL_EAR_COVERS_BLACK,
-        ItemTpl.ARMOREDEQUIPMENT_TEAM_WENDY_EXFIL_EAR_COVERS_COYOTE_BROWN,
-        ItemTpl.ARMOREDEQUIPMENT_TEAM_WENDY_EXFIL_BALLISTIC_FACE_SHIELD_BLACK,
-        ItemTpl.ARMOREDEQUIPMENT_TEAM_WENDY_EXFIL_BALLISTIC_FACE_SHIELD_COYOTE_BROWN,
-        ItemTpl.ARMOREDEQUIPMENT_ALTYN_HELMET_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_RYST_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_MASKA1SCH_FACE_SHIELD_KILLA_EDITION,
-        ItemTpl.ARMOREDEQUIPMENT_MASKA1SCH_FACE_SHIELD_OLIVE_DRAB,
-        ItemTpl.ARMOREDEQUIPMENT_KOLPAK1S_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_LSHZ2DTM_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_NPP_KLASS_TOR2_HELMET_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_OPSCORE_FAST_VISOR,
-        ItemTpl.ARMOREDEQUIPMENT_OPSCORE_FAST_MULTIHIT_BALLISTIC_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_KIVERM_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_CRYE_PRECISION_AIRFRAME_EARS,
-        ItemTpl.ARMOREDEQUIPMENT_CRYE_PRECISION_AIRFRAME_CHOPS,
-        ItemTpl.ARMOREDEQUIPMENT_OPSCORE_FAST_SIDE_ARMOR,
-        ItemTpl.ARMOREDEQUIPMENT_OPSCORE_FAST_GUNSIGHT_MANDIBLE,
-        ItemTpl.ARMOREDEQUIPMENT_TACKEK_HEAVY_TROOPER_MASK_FOR_OPSCORETYPE_HELMETS,
-        ItemTpl.ARMOREDEQUIPMENT_DIAMOND_AGE_NEOSTEEL_HELMET_BALLISTIC_MANDIBLE,
-        ItemTpl.ARMOREDEQUIPMENT_DIAMOND_AGE_BASTION_HELMET_ARMOR_PLATE,
-        ItemTpl.ARMOREDEQUIPMENT_VULKAN5_HELMET_FACE_SHIELD,
-        ItemTpl.ARMOREDEQUIPMENT_ZSH12M_FACE_SHIELD,
-        ItemTpl.FACECOVER_DEATH_SHADOW_LIGHTWEIGHT_ARMORED_MASK,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_DEMON,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_EL_DA_DE_MUERTOS,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_SCARS,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_SKULL,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_SMILE,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_STOP_ME,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_BALLISTIC_MASK_TARGET,
-        ItemTpl.FACECOVER_ATOMIC_DEFENSE_CQCM_UP_ARMORED_BALLISTIC_MASK_BLACK,
-        ItemTpl.FACECOVER_GLORIOUS_E_LIGHTWEIGHT_ARMORED_MASK,
-        ItemTpl.FACECOVER_SHATTERED_LIGHTWEIGHT_ARMORED_MASK
+        BaseClasses.HELMET_GEAR, // face shields, ear covers, mandibles, side armor, helmet covers, ...
+        BaseClasses.FACE_COVER   // armored masks / face covers
     ];
-    
+
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        var itemsdb = templateTable.Items;
-        if (!itemsdb.TryGetValue(ItemTpl.CONTAINER_BALLISTIC_PLATE_CASE, out var item)) return Task.CompletedTask;
-        var props = item.Properties;
-        var grids = props!.Grids;
-        if (grids == null) return Task.CompletedTask;
-        var grid = grids.FirstOrDefault();
-        var filters = grid?.Properties?.Filters;
-        if (filters == null) return Task.CompletedTask;
-        var filter = filters.FirstOrDefault();
-        if (filter == null || filter.Filter == null)
+        var itemsDb = templateTable.Items;
+        if (!itemsDb.TryGetValue(ItemTpl.CONTAINER_BALLISTIC_PLATE_CASE, out var caseItem))
+        {
+            logger.Warning("[BCP] Ballistic plate case item not found; no items were added.");
+            return Task.CompletedTask;
+        }
+
+        var filter = caseItem.Properties?.Grids?.FirstOrDefault()?.Properties?.Filters?.FirstOrDefault();
+        if (filter?.Filter == null)
         {
             logger.Warning("[BCP] Ballistic plate case filter not found; no items were added.");
             return Task.CompletedTask;
         }
 
-        logger.Info("[BCP] Adding items to ballistic case filter...");
-        var listed = 0;
-        foreach (var id in _mongoIds)
-        {
-            filter.Filter.Add(id);
-            listed++;
-        }
+        logger.Info("[BCP] Adding armored gear to ballistic case filter...");
 
-        // Allow every face cover that provides armor (armor class > 0). Scanning the db instead of
-        // hardcoding picks up armored masks added by game updates automatically.
-        var armoredFaceCovers = 0;
-        foreach (var (id, template) in itemsdb)
+        // Armor plates are already accepted by the vanilla case via this base-class entry; adding it
+        // again is a harmless no-op and keeps plates working if the base filter ever changes.
+        filter.Filter.Add(BaseClasses.ARMOR_PLATE);
+
+        var added = 0;
+        foreach (var (id, template) in itemsDb)
         {
-            if (template.Parent != BaseClasses.FACE_COVER) continue;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Only consider gear that actually provides protection.
             if ((template.Properties?.ArmorClass ?? 0) <= 0) continue;
-            filter.Filter.Add(id);
-            armoredFaceCovers++;
+
+            // ...and only if it belongs to one of the armored categories above.
+            if (!IsInCategory(template.Parent, itemsDb, ArmoredCategoryScan)) continue;
+
+            if (filter.Filter.Add(id)) added++;
         }
 
-        logger.Info($"[BCP] ... done. Filter has {filter.Filter.Count} entries ({listed} from the item list, {armoredFaceCovers} armored face covers).");
+        logger.Info($"[BCP] ... done. Filter has {filter.Filter.Count} entries ({added} armored items added).");
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Walks up the item parent chain and reports whether any ancestor is one of
+    /// <paramref name="categories"/>. The chain terminates at the empty root id, which is not a
+    /// key in the item database.
+    /// </summary>
+    private static bool IsInCategory(MongoId parentId, IReadOnlyDictionary<MongoId, TemplateItem> items, HashSet<MongoId> categories)
+    {
+        var current = parentId;
+
+        // Guard against malformed data / accidental cycles.
+        for (var depth = 0; depth < 32; depth++)
+        {
+            if (!items.TryGetValue(current, out var node)) return false;
+            if (categories.Contains(current)) return true;
+            current = node.Parent;
+        }
+
+        return false;
     }
 }

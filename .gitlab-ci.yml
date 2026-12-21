@@ -3,7 +3,7 @@ variables:
   AUTHOR: "RepublicanJesus"
   DLL_NAME: "DiscipleBallisticCasePlus.dll"
   OUTPUT_DIR: "SPT_Runtime/user/mods"
-  VERSION: "1.3.0"
+  VERSION: "1.4.0"
 
 stages:
   - build
