@@ -6,16 +6,18 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <OutputType>Library</OutputType>
-        <Version>1.4.0</Version>
+        <Version>1.5.0</Version>
         <!-- The two lines below will set the output path for the binaries -->
         <OutputPath>bin\$(Configuration)\$(ProjectName)\$(AssemblyName)\</OutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <!-- The server already ships every SPT assembly; never copy them next to the mod. -->
+        <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="SPTushonka.Common" Version="5.0.0-pre.202612181427" />
-        <PackageReference Include="SPTushonka.DI" Version="5.0.0-pre.202612181427" />
-        <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0-pre.202612181427" />
+        <PackageReference Include="SPTushonka.Common" Version="5.0.0" />
+        <PackageReference Include="SPTushonka.DI" Version="5.0.0" />
+        <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" />
     </ItemGroup>
 
 </Project>

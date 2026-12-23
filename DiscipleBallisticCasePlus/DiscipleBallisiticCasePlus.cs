@@ -8,7 +8,12 @@ using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace DiscipleBallisticCasePlus;
 
-[Injectable (TypePriority = OnLoadOrder.PostLoad + 1)]
+/// <summary>
+/// Lets the Ballistic Plate Case (<c>item_container_plates</c>) hold every piece of armored headgear:
+/// armor plates, helmet attachments (face shields, ear covers, mandibles, side armor, ...) and
+/// armored face covers / ballistic masks.
+/// </summary>
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 1)]
 public class DiscipleBallisiticCasePlus(TemplateTable templateTable, ISptLogger<DiscipleBallisiticCasePlus> logger) : IOnLoad
 {
     /// <summary>
@@ -20,6 +25,17 @@ public class DiscipleBallisiticCasePlus(TemplateTable templateTable, ISptLogger<
     [
         BaseClasses.HELMET_GEAR, // face shields, ear covers, mandibles, side armor, helmet covers, ...
         BaseClasses.FACE_COVER   // armored masks / face covers
+    ];
+
+    /// <summary>
+    /// Masks the original SPT 4.x mod listed by hand. Tarkov 1.0 reports <c>armorClass = 0</c> for
+    /// them (they no longer stop bullets), but they are still heavy "armored mask" gear, so they stay
+    /// accepted exactly like in the old item list.
+    /// </summary>
+    private static readonly MongoId[] LegacyItemList =
+    [
+        ItemTpl.MASK_GLORIOUS_E,
+        ItemTpl.MASK_SHATTERED
     ];
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
@@ -58,7 +74,14 @@ public class DiscipleBallisiticCasePlus(TemplateTable templateTable, ISptLogger<
             if (filter.Filter.Add(id)) added++;
         }
 
-        logger.Info($"[BCP] ... done. Filter has {filter.Filter.Count} entries ({added} armored items added).");
+        // Keep everything the old hand-written item list allowed, even if the game data no longer
+        // gives it an armor class.
+        foreach (var id in LegacyItemList)
+        {
+            if (itemsDb.ContainsKey(id) && filter.Filter.Add(id)) added++;
+        }
+
+        logger.Info($"[BCP] ... done. Filter has {filter.Filter.Count} entries ({added} items added).");
         return Task.CompletedTask;
     }
 
@@ -74,8 +97,8 @@ public class DiscipleBallisiticCasePlus(TemplateTable templateTable, ISptLogger<
         // Guard against malformed data / accidental cycles.
         for (var depth = 0; depth < 32; depth++)
         {
-            if (!items.TryGetValue(current, out var node)) return false;
             if (categories.Contains(current)) return true;
+            if (!items.TryGetValue(current, out var node)) return false;
             current = node.Parent;
         }
 

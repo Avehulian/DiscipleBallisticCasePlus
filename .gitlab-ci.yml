@@ -1,9 +1,12 @@
 variables:
   RELEASE_NAME: "DiscipleBallisticCasePlus"
   AUTHOR: "RepublicanJesus"
+  # Release folder used by every published zip since v1.4.0; keep it stable so upgrades don't
+  # leave two copies of the mod behind.
+  MOD_DIR: "Avehulian-DiscipleBallisticCasePlus"
   DLL_NAME: "DiscipleBallisticCasePlus.dll"
   OUTPUT_DIR: "SPT_Runtime/user/mods"
-  VERSION: "1.4.0"
+  VERSION: "1.5.0"
 
 stages:
   - build
@@ -11,7 +14,7 @@ stages:
   
 build:
   stage: build
-  # SPT 4.1.6 packages target net10.0
+  # SPT 5.0.0 (SPTushonka) packages target net10.0
   image: mcr.microsoft.com/dotnet/sdk:10.0
   script:
     - dotnet restore
@@ -19,8 +22,8 @@ build:
     - echo "Locating $DLL_NAME under bin/Release…"
     - DLL_PATH=$(find ${RELEASE_NAME}/bin/Release -type f -name "$DLL_NAME" | head -n1)
     - echo "${DLL_PATH}"
-    - mkdir -p build_output/${OUTPUT_DIR}/${AUTHOR}-${RELEASE_NAME}
-    - cp "$DLL_PATH" build_output/${OUTPUT_DIR}/${AUTHOR}-${RELEASE_NAME}/
+    - mkdir -p build_output/${OUTPUT_DIR}/${MOD_DIR}
+    - cp "$DLL_PATH" build_output/${OUTPUT_DIR}/${MOD_DIR}/
   artifacts:
     paths:
       - build_output

@@ -23,9 +23,14 @@ The mod is **data-driven**: at server start it walks the item database and allow
 Because it is matched by category and armor value instead of a hard-coded item list, it keeps
 working across wipes and game updates and automatically picks up new armored gear.
 
-On the SPT 5.0.0 database this adds **100 armored items** (79 helmet attachments + 21 armored face
-covers); the case filter goes from 1 to 101 entries. It includes the classic gear the original mod
-listed, e.g.:
+Two masks from the original hand-written list — the **Glorious E** and **Shattered** lightweight
+armored masks — are still added explicitly: the live 1.0 item data reports `armorClass = 0` for
+them, but they remain heavy "armored mask" gear, so the mod keeps accepting them exactly like the
+SPT 4.x version did.
+
+On the SPT 5.0.0 database this adds **102 items** (79 helmet attachments + 21 armored face covers
++ the two legacy masks); the case filter goes from 1 to 103 entries. It includes the classic gear
+the original mod listed, e.g.:
 
 - **Face shields / visors**: Altyn, Rys-T, Maska-1SCh (Killa, VIDA), Kolpak-1S, LShZ-2DTM,
   NPP Klass Tor-2, Vulkan-5, ZSh-1-2M, Ops-Core FAST visor, K1C shield, Kiver-M
@@ -37,7 +42,7 @@ listed, e.g.:
 
 ## Installation (SPT 5.0.0)
 
-1. Download the release zip (`DiscipleBallisticCasePlus_v1.4.0.zip`).
+1. Download the release zip (`DiscipleBallisticCasePlus_v1.5.0.zip`).
 2. Extract it into your SPT folder so the DLL ends up at:
 
    ```
@@ -48,7 +53,7 @@ listed, e.g.:
 
    ```
    [BCP] Adding armored gear to ballistic case filter...
-   [BCP] ... done. Filter has 101 entries (100 armored items added).
+   [BCP] ... done. Filter has 103 entries (102 items added).
    ```
 
    (The count will grow if other mods also add items to the case.)
@@ -57,15 +62,22 @@ No client-side installation is needed — this is a server-only mod.
 
 ## Building from source
 
-Requires the .NET 10 SDK. The `SPTushonka.*` server packages come from nuget.org:
+Requires the .NET 10 SDK. The `SPTushonka.*` server packages come from the Single Player Tushonka
+feed (`https://nuget.sp-tushonka.com/v3/index.json`), which the repository's `nuget.config` already
+routes them to:
 
 ```
 dotnet build DiscipleBallisticCasePlus/DiscipleBallisticCasePlus.csproj -c Release
 ```
 
+The DLL lands in
+`DiscipleBallisticCasePlus/bin/Release/DiscipleBallisticCasePlus/DiscipleBallisticCasePlus.dll`.
+
 ## Compatibility
 
-- SPT 5.0.0 — mod metadata targets `~5.0.0`
+- SPT 5.0.0 (SPTushonka) — mod metadata targets `~5.0.0`
+- Built against `SPTushonka.Common` / `SPTushonka.DI` / `SPTushonka.Server.Core` **5.0.0**
+  (assembly version `5.0.0.0`), the same assemblies the shipped server loads
 
 ## License
 
